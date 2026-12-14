@@ -16,7 +16,10 @@ def original(path):
 
 class ContractTests(unittest.TestCase):
     def test_exactly_two_independent_manual_entries(self):
-        workflows = sorted((ROOT / ".github/workflows").glob("*.yml"))
+        # The Windows signing subject probe is a separate, inert dispatch-only
+        # helper owned by the signing rollout, not a build or bump entry.
+        workflows = sorted(p for p in (ROOT / ".github/workflows").glob("*.yml")
+                           if p.name != "windows-signing-subject-probe.yml")
         self.assertEqual([p.name for p in workflows], ["bump-version.yml", "release.yml"])
         bump, build = [p.read_text() for p in workflows]
         self.assertTrue(bump.startswith("name: Bump\n"))
@@ -57,7 +60,6 @@ class ContractTests(unittest.TestCase):
         for line in (
             "    runs-on: windows-latest",
             "    runs-on: macos-latest",
-            "    needs: [version, build-windows]",
             "  MACOS_DEPLOYMENT_TARGET: '10.13'",
             '          msbuild "%PRODUCT_NAME%.sln" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0 /m',
             "        uses: microsoft/setup-msbuild@v2",
@@ -72,6 +74,8 @@ class ContractTests(unittest.TestCase):
         ):
             self.assertIn(line, intake)
             self.assertIn(line, current)
+        self.assertIn("    needs: [version, build-windows]", intake)
+        self.assertIn("    needs: [version, build-windows, sign-windows, verify-signed-windows]", current)
         self.assertIn("lipo -verify_arch arm64 x86_64", current)
         self.assertNotIn("Remove-Item -Recurse", current)
         self.assertNotIn("rm -rf", current)
