@@ -72,9 +72,12 @@ bool CBytes::toParamAtIndex(PackagePtr pParams, uint32_t index)
 			return false;
 		}
 	}
-	PA_Handle old = *h;
+	/*
+	 Same as PA_SetBlobHandleParameter(): only store the new handle.
+	 The previous handle belongs to 4D, which disposes of it after the call;
+	 disposing of it here is a double free (delayed crash on Windows).
+	 */
 	*h = d;
-	if(old) PA_DisposeHandle(old);
 	return true;
 }
 

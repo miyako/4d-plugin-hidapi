@@ -109,6 +109,8 @@ static void runCommand(bool feature, int status, bool allocationFailure,
     pendingNullEmpty = nullEmpty;
     if (feature) hid_get_feature_report(&params);
     else hid_read(&params);
+    // The parameter's original handle belongs to 4D: the plug-in must never free it.
+    assert(handles.count(original));
     failAllocation = failOutputLock = failOutputUnlock = nullEmptyAllocation = false;
     pendingAllocationFailure = pendingLockFailure = pendingUnlockFailure = pendingNullEmpty = false;
 
@@ -127,7 +129,9 @@ static void runCommand(bool feature, int status, bool allocationFailure,
                    CUTF16String({'f','a','i','l','e','d',' ','t','o',' ','u','p','d','a','t','e',
                                  ' ','o','u','t','p','u','t',' ','B','L','O','B'}));
     } else {
-        assert(!handles.count(original));
+        assert(blob != original);
+        // 4D disposes of the previous BLOB once the plug-in call returns.
+        PA_DisposeHandle(original);
         assert(r->properties.at({'l','e','n','g','t','h'}).uValue.fReal == status);
         if (status == 0) {
             assert(!blob || handles.at(blob) == 0);
