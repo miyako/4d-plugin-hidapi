@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".github/scripts"))
 import release
 import source_version as source
+from test_native import block
 
 
 FAKE_GH = r'''
@@ -201,6 +202,32 @@ class ReleaseCLITests(unittest.TestCase):
     def package(self):
         for name in self.assets:
             self.write(name, b"package fixture")
+
+    def test_windows_workflow_preflight_uses_bash_and_selected_sha(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        step = workflow.split("      - name: authenticated publication preflight\n", 1)[1]
+        step = step.split("\n      - ", 1)[0]
+        self.assertIn("        shell: bash\n", step)
+        (self.tools / "python3").symlink_to(sys.executable)
+        command = ["/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", "-c",
+                   block("authenticated publication preflight")]
+        for value in (self.sha, "", "a" * 40, None):
+            with self.subTest(sha=value):
+                env = self.env.copy()
+                if value is None:
+                    del env["GITHUB_SHA"]
+                else:
+                    env["GITHUB_SHA"] = value
+                result = subprocess.run(command, cwd=self.repo, env=env, text=True,
+                                        capture_output=True, timeout=30)
+                self.assertEqual(result.returncode == 0, value == self.sha,
+                                 result.stdout + result.stderr)
+                if value == self.sha:
+                    self.assertTrue(self.calls())
+                    self.assertTrue(all(call["method"] == "GET" for call in self.calls()))
+                else:
+                    self.assertEqual(self.calls(), [])
+                self.clear_calls()
 
     def test_initial_clean_then_tracked_generated_rewrites_publish_and_retain_bytes(self):
         self.cli("preflight")
