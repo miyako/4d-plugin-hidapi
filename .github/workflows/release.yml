@@ -273,7 +273,8 @@ jobs:
           ls -lT "$BIN" || ls -l --time-style=full "$BIN"
 
           lipo -info "$BIN"
-          lipo -verify_arch arm64 x86_64 "$BIN"
+          lipo "$BIN" -verify_arch arm64
+          lipo "$BIN" -verify_arch x86_64
           test -s "$BIN"
           python3 .github/scripts/source_version.py --verify-bundle "${BASE}/Plugins/${PRODUCT}.bundle"
           cmp manifest.json "${BASE}/Plugins/${PRODUCT}.bundle/Contents/Resources/manifest.json"
