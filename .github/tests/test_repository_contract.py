@@ -102,7 +102,10 @@ class ContractTests(unittest.TestCase):
         excluded = {".github/workflows/bump-version.yml", ".github/workflows/release.yml",
                     "HIDAPI.xcodeproj/project.pbxproj", "English.lproj/InfoPlist.strings", "README.md",
                     # The ownership audit changes this helper, not the SDK or bundled binaries.
-                    "support/4DPlugin-JSON.cpp"}
+                    "support/4DPlugin-JSON.cpp",
+                    # The BLOB ownership fix changes the wrapper and its command callers.
+                    "4D Plugin API/Classes/C_BLOB.cpp", "4D Plugin API/Classes/C_BLOB.h",
+                    "4DPlugin-HIDAPI.cpp"}
         for path in files:
             if path not in excluded:
                 with self.subTest(path=path):

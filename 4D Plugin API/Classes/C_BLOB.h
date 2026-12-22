@@ -28,7 +28,7 @@ extern "C" {
 	public:
 		void fromParamAtIndex(PA_PluginParameters params, uint32_t index);
 		void fromParamAtIndex(PackagePtr pParams, uint32_t index);
-		void toParamAtIndex(PackagePtr pParams, uint32_t index);	
+		bool toParamAtIndex(PackagePtr pParams, uint32_t index);
 		void setReturn(sLONG_PTR *pResult);	
 		
 		void setBytes(const uint8_t *bytes, uint32_t len);
@@ -61,7 +61,7 @@ extern "C" {
 		
 		void fromParamAtIndex(PA_PluginParameters params, uint32_t index);
 		void fromParamAtIndex(PackagePtr pParams, uint32_t index);
-		void toParamAtIndex(PackagePtr pParams, uint32_t index);	
+		bool toParamAtIndex(PackagePtr pParams, uint32_t index);
 		void setReturn(sLONG_PTR *pResult);		
 		
 		void setBytes(const uint8_t *bytes, uint32_t len);

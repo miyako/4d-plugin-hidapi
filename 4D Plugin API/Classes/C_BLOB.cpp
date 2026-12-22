@@ -27,40 +27,55 @@ void CBytes::fromParamAtIndex(PA_PluginParameters params, uint32_t index)
 void CBytes::fromParamAtIndex(PackagePtr pParams, uint32_t index)
 {
 	if(index)
-	{		
+	{
+		this->_CBytes.clear();
 		PA_Handle h = *(PA_Handle *)(pParams[index - 1]);
 		if(h)//	the handle could be NULL if the BLOB is empty on windows
 		{
 			unsigned int size = PA_GetHandleSize(h);
 			
 			this->_CBytes.resize(size);
-			memmove((char *)&this->_CBytes[0], PA_LockHandle(h), size);
-			PA_UnlockHandle(h);
+			if(size)
+			{
+				memmove((char *)&this->_CBytes[0], PA_LockHandle(h), size);
+				PA_UnlockHandle(h);
+			}
 		}
 	}
 }
 
-void CBytes::toParamAtIndex(PackagePtr pParams, uint32_t index)
+bool CBytes::toParamAtIndex(PackagePtr pParams, uint32_t index)
 {
-	if(index)
+	if(!index)
+		return false;
+
+	PA_Handle *h = (PA_Handle *)(pParams[index - 1]);
+	PA_Handle d = PA_NewHandle((PA_long32)this->_CBytes.size());
+	if(PA_GetLastError() != eER_NoErr)
+		return false;
+	if(!d && !this->_CBytes.empty())
+		return false;
+
+	if(!this->_CBytes.empty())
 	{
-		PA_Handle *h = (PA_Handle *)(pParams[index - 1]);
-		
-		if (*h) PA_DisposeHandle(*h);
-				
-		PA_Handle d = PA_NewHandle((unsigned int)this->_CBytes.size());
-		/* PA_NewHandle can fail before ACI0098388 */
-		if(eER_NoErr == PA_GetLastError())
+		char *destination = PA_LockHandle(d);
+		if(PA_GetLastError() != eER_NoErr || !destination)
 		{
-			if(this->_CBytes.size())//  0 is apparently a range violation on windows
-			{
-				memmove(PA_LockHandle(d), (char *)&this->_CBytes[0], (unsigned int)this->_CBytes.size());
-				PA_UnlockHandle(d);
-			}
-			
-			*h = d;
+			PA_DisposeHandle(d);
+			return false;
+		}
+		memmove(destination, &this->_CBytes[0], this->_CBytes.size());
+		PA_UnlockHandle(d);
+		if(PA_GetLastError() != eER_NoErr)
+		{
+			PA_DisposeHandle(d);
+			return false;
 		}
 	}
+	PA_Handle old = *h;
+	*h = d;
+	if(old) PA_DisposeHandle(old);
+	return true;
 }
 
 void CBytes::setBytes(const uint8_t *bytes, unsigned int len)
@@ -68,7 +83,7 @@ void CBytes::setBytes(const uint8_t *bytes, unsigned int len)
 	if(bytes)
 	{
 		this->_CBytes.resize(len);
-		memmove((char *)&this->_CBytes[0], (void *)bytes, len);
+		if(len) memmove((char *)&this->_CBytes[0], (void *)bytes, len);
 	}
 }
 
@@ -78,7 +93,7 @@ void CBytes::addBytes(const uint8_t *bytes, unsigned int len)
 	{
 		unsigned int originalSize = this->_CBytes.size();
 		this->_CBytes.resize(originalSize + len);
-		memmove((char *)&this->_CBytes[originalSize], (void *)bytes, len);
+		if(len) memmove((char *)&this->_CBytes[originalSize], (void *)bytes, len);
 	}
 }
 
@@ -330,9 +345,9 @@ void C_BLOB::fromParamAtIndex(PackagePtr pParams, uint32_t index)
 	this->_CBytes->fromParamAtIndex(pParams, index);
 }
 
-void C_BLOB::toParamAtIndex(PackagePtr pParams, uint32_t index)
+bool C_BLOB::toParamAtIndex(PackagePtr pParams, uint32_t index)
 {
-	this->_CBytes->toParamAtIndex(pParams, index);	
+	return this->_CBytes->toParamAtIndex(pParams, index);
 }
 
 void C_BLOB::setReturn(sLONG_PTR *pResult)
