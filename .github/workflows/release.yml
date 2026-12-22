@@ -70,6 +70,7 @@ jobs:
           ref: ${{ github.sha }}
 
       - name: authenticated publication preflight
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/release.py check --sha "$GITHUB_SHA"
