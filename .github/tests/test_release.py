@@ -283,12 +283,22 @@ class ReleaseCLITests(unittest.TestCase):
         (self.repo / ".git/info/exclude").write_text("ignored.cpp\n")
         for name in ("injected.cpp", "ignored.cpp", ".github/workflows/extra.yml",
                      "build/unproven/output", release.BUNDLE + "Resources/injected",
-                     release.BUNDLE + "Windows64/extra.4DX", "unexpected.zip"):
+                     release.BUNDLE + "Windows64/extra.4DX", "unexpected.zip",
+                     "signed-windows/evidence.json", "test/Plugins/XCBuildData-neighbor/build.db"):
             path = self.write(name)
             self.cli("publish", success=False)
             self.assertEqual(self.calls(), [])
             self.assertEqual(path.read_bytes(), b"fixture")
             path.unlink()
+
+    def test_xcode_build_data_is_untracked_only(self):
+        self.package()
+        path = self.write("test/Plugins/XCBuildData/run/build.db")
+        self.cli("publish")
+        self.clear_calls()
+        self.git("add", str(path.relative_to(self.repo)))
+        self.cli("publish", success=False)
+        self.assertEqual(self.calls(), [])
 
     def test_hidden_index_flags_fail_before_api(self):
         self.package()

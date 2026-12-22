@@ -57,6 +57,9 @@ succeed. Initial checkout must be globally clean. Final publication retains
 known generated executable/plist/localization/signature dirt while independently
 checking both index and worktree source/configuration against the selected HEAD.
 Unexpected tracked/untracked inputs, index flags or a changed HEAD fail closed.
+Signed Windows download contents stay in runner temporary storage. The final
+check permits untracked Xcode build data under `test/Plugins/XCBuildData/` but
+does not exempt tracked changes there; rejected untracked paths are reported.
 
 The publisher creates a new tag ref at the selected SHA, verifies it, creates a
 new release ID, then uploads exact ZIP/DMG assets to that ID. It preserves the
