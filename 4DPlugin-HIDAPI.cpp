@@ -169,6 +169,7 @@ static void set_status(PA_ObjectRef returnValue, hid_device *device, int status)
 #define HIDAPI_ERROR_INVALID_DEVICE L"invalid device"
 #define HIDAPI_ERROR_EMPTY_BUFFER L"data must contain at least 1 byte (the report ID)"
 #define HIDAPI_ERROR_EXCEPTION L"unexpected exception"
+#define HIDAPI_ERROR_BLOB_OUTPUT L"failed to update output BLOB"
 
 #pragma mark -
 
@@ -543,15 +544,19 @@ void hid_read(PA_PluginParameters params) {
                         status = hid_read_timeout(device, data, length, milliseconds);
                     }
                     
-                    set_status(returnValue, device, status);
-                    
                     if(status >= 0) {
                         /* return exactly the bytes read; empty if nothing was read */
                         C_BLOB received;
                         if(status > 0) {
                             received.setBytes((const uint8_t *)data, (unsigned int)status);
                         }
-                        received.toParamAtIndex(pParams, 2);
+                        if(!received.toParamAtIndex(pParams, 2)) {
+                            ob_set_a(returnValue, L"error", HIDAPI_ERROR_BLOB_OUTPUT);
+                        }else{
+                            set_status(returnValue, device, status);
+                        }
+                    }else{
+                        set_status(returnValue, device, status);
                     }
                 }
                 
@@ -661,15 +666,19 @@ void hid_get_feature_report(PA_PluginParameters params) {
                     
                     int status = hid_get_feature_report(device, data, length);
                     
-                    set_status(returnValue, device, status);
-                    
                     if(status >= 0) {
                         /* report ID + report data, exactly as returned */
                         C_BLOB received;
                         if(status > 0) {
                             received.setBytes((const uint8_t *)data, (unsigned int)status);
                         }
-                        received.toParamAtIndex(pParams, 2);
+                        if(!received.toParamAtIndex(pParams, 2)) {
+                            ob_set_a(returnValue, L"error", HIDAPI_ERROR_BLOB_OUTPUT);
+                        }else{
+                            set_status(returnValue, device, status);
+                        }
+                    }else{
+                        set_status(returnValue, device, status);
                     }
                 }
                 

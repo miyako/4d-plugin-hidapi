@@ -126,6 +126,12 @@ proxy is used. Explicit SDK string/handle/reference accounting must finish at
 zero; macOS LeakSanitizer is disabled. The suite skips this native harness on
 other operating systems.
 
+The macOS BLOB regression harness runs with
+`PYTHONDONTWRITEBYTECODE=1 python3 .github/tests/test_blob_ownership.py`. It
+exercises the real read and feature-report wrappers with simulated 4D and HID
+services, including empty BLOBs and injected output allocation and handle
+access failures.
+
 **Deferred limitation:** the dormant array wrapper trusts `PA_ResizeArray`.
 Failure injection confirms that this SDK advances the logical count even when
 handle growth fails, leaving physical capacity unchanged. The regression checks
@@ -466,6 +472,8 @@ Negative values other than `-1` behave differently per platform: **on macOS** th
 
 `error` is set to `"invalid device"` for an unknown handle and to `"data must contain at least 1 byte (the report ID)"` if `data` is empty. For a failed transfer, `error` is set **on Windows** only.
 
+If the transfer succeeds but 4D cannot allocate or access the replacement BLOB, `success` is `False`, `error` is `"failed to update output BLOB"`, and `data` remains unchanged. The report may already have been consumed by the device read.
+
 ### Example
 
 Poll with a short timeout:
@@ -562,6 +570,8 @@ status:=hid_get_feature_report(device;data)
 Requests a feature report from the device. Set byte `0` of `data` to the report ID you want and size the BLOB to the report length plus one. On success, `data` is resized to `length` bytes: byte `0` still holds the report ID and the report data starts at byte `1`. On failure, `data` is left unchanged.
 
 Error reporting follows [`hid_write`](#hid_write).
+
+If the transfer succeeds but the output BLOB cannot be replaced, `success` is `False`, `error` is `"failed to update output BLOB"`, and `data` remains unchanged.
 
 ### Example
 
