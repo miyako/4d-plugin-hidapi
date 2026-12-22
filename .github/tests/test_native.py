@@ -83,10 +83,12 @@ elif tool == "xcodebuild":
     dest.write_bytes(text.encode("utf-16"))
 elif tool == "lipo":
     archs = os.environ.get("ARCHS_FIXTURE", "arm64 x86_64").split()
-    if args[0] == "-info":
+    if args == ["-info", str(bundle/"Contents/MacOS/HIDAPI")]:
         print("Architectures in the fat file: " + " ".join(archs))
-    elif args[0] == "-verify_arch":
-        sys.exit(0 if all(a in archs for a in args[1:-1]) else 1)
+    elif len(args) == 3 and args[0] == str(bundle/"Contents/MacOS/HIDAPI") and args[1] == "-verify_arch":
+        sys.exit(0 if args[2] in archs else 1)
+    else:
+        raise SystemExit("invalid lipo arguments")
 elif tool == "codesign":
     if "--verify" in args:
         assert "--deep" in args and "--strict" in args
@@ -261,6 +263,10 @@ class NativeTests(unittest.TestCase):
 
     def test_architecture_tokens_and_extras(self):
         self.build(ARCHS_FIXTURE="arm64 x86_64 i386")
+        calls = [args for tool, args in self.calls() if tool == "lipo"]
+        binary = "test/Plugins/HIDAPI.bundle/Contents/MacOS/HIDAPI"
+        self.assertEqual(calls, [["-info", binary], [binary, "-verify_arch", "arm64"],
+                                 [binary, "-verify_arch", "x86_64"]])
         for archs in ("arm64", "x86_64", "arm64e x86_64", "arm64 x86_64h", "fakearm64 x86_64"):
             with self.subTest(archs=archs):
                 self.run_step("verify universal binary and fresh metadata", success=False, ARCHS_FIXTURE=archs)
