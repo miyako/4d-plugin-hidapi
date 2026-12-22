@@ -25,6 +25,7 @@ GENERATED_TREES = (
     BUNDLE + "_CodeSignature/", "build/HIDAPI.build/", "build/XCBuildData/",
     "test/Plugins/HIDAPI.build/", "Objs/Release/",
 )
+UNTRACKED_GENERATED_TREES = ("test/Plugins/XCBuildData/",)
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 
 
@@ -101,8 +102,11 @@ def context(sha, *, final=False):
         raise ValueError("Tracked source/config differs from selected commit")
     version = read()
     assets = {f"HIDAPI-{version}.zip", f"HIDAPI-{version}.dmg"}
-    if final and any(not generated(path) and path not in assets for path in untracked):
-        raise ValueError("Untracked source/config or unexpected output in checkout")
+    unexpected = sorted(path for path in untracked if not generated(path)
+                        and not path.startswith(UNTRACKED_GENERATED_TREES)
+                        and path not in assets)
+    if final and unexpected:
+        raise ValueError(f"Untracked source/config or unexpected output in checkout: {unexpected!r}")
     return REPOSITORY, version, f"v{version}"
 
 

@@ -1,5 +1,6 @@
 """Execute actual workflow scripts with a closed PATH and native-only stubs."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -74,6 +75,10 @@ elif tool == "xcodebuild":
         data["CFBundleShortVersionString"] = "0.0.0"
     (bundle/"Contents/MacOS").mkdir(parents=True, exist_ok=True)
     (bundle/"Contents/MacOS/HIDAPI").write_bytes(b"fresh native fixture")
+    (p("test/Plugins/XCBuildData")/"fixture.xcbuilddata").mkdir(parents=True, exist_ok=True)
+    (p("test/Plugins/XCBuildData")/"fixture.xcbuilddata/build.db").write_bytes(b"xcode build data")
+    (p("test/Plugins/HIDAPI.build")/"intermediate.o").parent.mkdir(parents=True, exist_ok=True)
+    (p("test/Plugins/HIDAPI.build")/"intermediate.o").write_bytes(b"intermediate")
     (bundle/"Contents/Info.plist").write_bytes(plistlib.dumps(data, fmt=plistlib.FMT_BINARY))
     text = p("English.lproj/InfoPlist.strings").read_bytes().decode("utf-8")
     if os.environ.get("BAD_LOCALIZATION"):
@@ -191,8 +196,9 @@ class NativeTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         else:
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        if (self.root / "env").exists():
-            for line in (self.root / "env").read_text().splitlines():
+        env_file = Path(self.env["GITHUB_ENV"])
+        if env_file.exists():
+            for line in env_file.read_text().splitlines():
                 key, value = line.split("=", 1)
                 self.env[key] = value
         return result
@@ -229,6 +235,74 @@ class NativeTests(unittest.TestCase):
         self.assertTrue(all("--wait" in args and "--output-format" in args for args in submissions))
         self.assertEqual(self.calls()[-1], ["xcrun", ["stapler", "staple",
                                                     f"HIDAPI-{self.env['VERSION']}.dmg"]])
+
+    def test_preflight_through_packaging_and_publication(self):
+        from test_release import FAKE_GH, release
+
+        # Keep runner files and tool shims outside the checkout, as on Actions.
+        sandbox = self.root
+        checkout = sandbox / "checkout"
+        checkout.mkdir()
+        for path in list(sandbox.iterdir()):
+            if path.name not in ("checkout", "tools", "runner"):
+                shutil.move(str(path), str(checkout / path.name))
+        self.root = checkout
+        self.bundle = checkout / "test/Plugins/HIDAPI.bundle"
+        (checkout / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
+        git = shutil.which("git")
+        for args in (("init", "--quiet"), ("config", "user.name", "Offline fixture"),
+                     ("config", "user.email", "fixture@example.invalid"),
+                     ("add", "-f", "."), ("commit", "--quiet", "-m", "fixture")):
+            subprocess.run([git, *args], cwd=checkout, check=True, capture_output=True)
+        sha = subprocess.check_output([git, "rev-parse", "HEAD"], cwd=checkout, text=True).strip()
+        tools = sandbox / "tools"
+        (tools / "git").symlink_to(git)
+        (tools / "shasum").symlink_to(shutil.which("shasum"))
+        gh = tools / "gh"
+        gh.write_text("#!" + sys.executable + "\n" + FAKE_GH)
+        gh.chmod(0o755)
+        self.env.update(GITHUB_SHA=sha, GITHUB_REPOSITORY=release.REPOSITORY,
+                        GH_TOKEN="offline-fixture", FIXTURE_VERSION=self.env["VERSION"],
+                        NATIVE_LOG=str(checkout / ".git/native-log"),
+                        GITHUB_ENV=str(checkout / ".git/workflow-env"),
+                        GITHUB_OUTPUT=str(checkout / ".git/workflow-output"))
+        self.run_step("authenticated macOS publication preflight")
+        api_log = checkout / ".git/api-log"
+        api_log.unlink()
+
+        artifact = sandbox / "runner/signed-windows"
+        self.seed(artifact / "evidence.json", b"evidence")
+        self.seed(artifact / "original/HIDAPI.4DX", b"unsigned")
+        signed = b"signed windows fixture"
+        self.seed(artifact / "signed/HIDAPI.4DX", signed)
+        workflow = WORKFLOW.read_text()
+        download = workflow.split("      - name: download signed windows binary\n", 1)[1]
+        self.assertIn("path: ${{ runner.temp }}/signed-windows\n", download.split("\n      - ", 1)[0])
+        self.run_step("stage verified signed windows binary", success=False,
+                      SIGNED_FILE="HIDAPI.4DX", SIGNED_SHA256="0" * 64)
+        self.run_step("stage verified signed windows binary",
+                      SIGNED_FILE="HIDAPI.4DX", SIGNED_SHA256=hashlib.sha256(signed).hexdigest())
+        self.run_step("import Developer ID certificate")
+        self.run_step("store notarytool credentials")
+        self.build()
+        self.run_step("merge Windows binaries into the bundle")
+        self.run_step("codesign")
+        self.run_step("package, notarize & staple")
+
+        for path in ("signed-windows/evidence.json", "test/Plugins/XCBuildData-neighbor/evil",
+                     "test/Plugins/HIDAPI.bundle/Contents/Resources/unexpected"):
+            unexpected = checkout / path
+            self.seed(unexpected, b"unexpected")
+            result = self.run_step("create new tag, release and exact assets", success=False)
+            self.assertIn(path, result.stderr)
+            self.assertFalse(api_log.exists())
+            unexpected.unlink()
+        self.run_step("create new tag, release and exact assets")
+        calls = [json.loads(line) for line in api_log.read_text().splitlines()]
+        self.assertEqual([call["method"] for call in calls],
+                         ["GET", "GET", "POST", "GET", "POST", "POST", "POST"])
+        self.assertEqual((checkout / "winbuild/HIDAPI.4DX").read_bytes(), signed)
+        self.assertTrue((artifact / "evidence.json").exists())
 
     def test_windows_cleanup_and_exact_output_powershell(self):
         binary = self.bundle / "Contents/Windows64/HIDAPI.4DX"
