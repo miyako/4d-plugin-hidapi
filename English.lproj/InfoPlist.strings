@@ -1,1 +1,1 @@
-/* Localized versions of Info.plist keys */CFBundleName = "HIDAPI";CFBundleShortVersionString = "1.0.9";CFBundleGetInfoString = "HIDAPI version 1.0.9, Copyright 2020 miyako.";
+/* Localized versions of Info.plist keys */CFBundleName = "HIDAPI";CFBundleShortVersionString = "1.0.10";CFBundleGetInfoString = "HIDAPI version 1.0.10, Copyright 2020 miyako.";
