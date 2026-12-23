@@ -99,7 +99,7 @@ not proof of a text array; manifest absence was not used to exclude helpers.
 
 No first-party `CPicture`, pointer wrapper, callback executor or additional
 platform command implementation is tracked. Third-party `include/hidapi`,
-`include/json` and prebuilt libraries/bundles are excluded. The bundled SDK is
+`include/json`, `third_party/hidapi` and prebuilt libraries/bundles are excluded. The bundled SDK is
 reviewed as the contract, not rewritten: implementation header says `rev: v14`,
 public header `rev: v13`; neither identifies a verified upstream release.
 Its exact Git blobs are `62f745e91d81ef2c3c901c656ea8e175d3b173e8` (`.c`)
