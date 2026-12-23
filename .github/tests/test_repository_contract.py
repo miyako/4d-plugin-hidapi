@@ -106,7 +106,9 @@ class ContractTests(unittest.TestCase):
                     "support/4DPlugin-JSON.cpp",
                     # The BLOB ownership fix changes the wrapper and its command callers.
                     "4D Plugin API/Classes/C_BLOB.cpp", "4D Plugin API/Classes/C_BLOB.h",
-                    "4DPlugin-HIDAPI.cpp"}
+                    "4DPlugin-HIDAPI.cpp",
+                    # Windows compiles vendored hidapi instead of linking the prebuilt library.
+                    "HIDAPI.vcxproj", "HIDAPI.vcxproj.filters"}
         for path in files:
             if path not in excluded:
                 with self.subTest(path=path):
